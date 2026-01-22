@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Protocolo de Desguace - Prototipo</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #000; /* Fondo negro para mejor contraste en proyector */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #0f0;
+            user-select: none;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            pointer-events: none;
+            font-size: 24px;
+            text-shadow: 0 0 10px #0f0;
+        }
+
+        canvas {
+            display: block;
+            cursor: crosshair;
+        }
+
+        /* Efecto de parpadeo para el score */
+        .neon-text {
+            animation: flicker 1.5s infinite alternate;
+        }
+
+        @keyframes flicker {
+            0% { opacity: 1; }
+            50% { opacity: 0.8; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer">
+        <div>CHIPS RECOLECTADOS: <span id="score">0</span></div>
+        <div style="font-size: 14px; color: #555;">Toca los robots para desactivarlos</div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+
+        let score = 0;
+        let robots = [];
+        let animationId;
+
+        // Ajustar canvas al tamaño de la proyección
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Robot {
+            constructor() {
+                this.radius = Math.random() * 30 + 40; // Tamaño grande para fácil toque
+                this.x = Math.random() * (canvas.width - this.radius * 2) + this.radius;
+                this.y = canvas.height + this.radius; // Aparecen desde abajo
+                this.speed = Math.random() * 2 + 1;
+                this.color = `hsl(${Math.random() * 360}, 100%, 50%)`; // Colores neón aleatorios
+                this.alive = true;
+            }
+
+            draw() {
+                ctx.beginPath();
+                // Cuerpo del robot (Cuadrado con estilo retro)
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 3;
+                ctx.strokeRect(this.x - this.radius, this.y - this.radius, this.radius * 2, this.radius * 2);
+                
+                // Ojos brillantes
+                ctx.fillStyle = "#fff";
+                ctx.fillRect(this.x - 15, this.y - 10, 10, 10);
+                ctx.fillRect(this.x + 5, this.y - 10, 10, 10);
+                
+                // Efecto de brillo (Glow)
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = this.color;
+                ctx.closePath();
+            }
+
+            update() {
+                this.y -= this.speed; // Se mueven hacia arriba
+                if (this.y < -this.radius) {
+                    this.alive = false; // Desaparece al salir de pantalla
+                }
+            }
+        }
+
+        function spawnRobot() {
+            robots.push(new Robot());
+            setTimeout(spawnRobot, 1000 + Math.random() * 1000); // Aparecen cada 1-2 segundos
+        }
+
+        function update() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)'; // Rastro ligero para fluidez
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            robots.forEach((robot, index) => {
+                if (robot.alive) {
+                    robot.update();
+                    robot.draw();
+                } else {
+                    robots.splice(index, 1);
+                }
+            });
+
+            animationId = requestAnimationFrame(update);
+        }
+
+        // Detección de toque o clic
+        function handleInput(e) {
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+            robots.forEach(robot => {
+                // Comprobar si el toque está dentro del robot (caja de colisión simple)
+                if (clientX > robot.x - robot.radius && 
+                    clientX < robot.x + robot.radius &&
+                    clientY > robot.y - robot.radius && 
+                    clientY < robot.y + robot.radius) {
+                    
+                    robot.alive = false;
+                    score += 10;
+                    scoreElement.innerText = score;
+                    
+                    // Pequeña explosión visual
+                    createExplosion(robot.x, robot.y, robot.color);
+                }
+            });
+        }
+
+        function createExplosion(x, y, color) {
+            ctx.beginPath();
+            ctx.arc(x, y, 80, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.closePath();
+        }
+
+        canvas.addEventListener('mousedown', handleInput);
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleInput(e);
+        }, { passive: false });
+
+        // Iniciar juego
+        spawnRobot();
+        update();
+    </script>
+</body>
+</html>
